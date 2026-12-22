@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>睡眠記録</title>
+  <!-- Tailwind CSS と daisyUI の CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-base-200 min-h-screen py-8">
+  <div class="max-w-md mx-auto px-4">
+    <!-- ヘッダー -->
+    <header class="text-center mb-6">
+      <h1 class="text-3xl font-bold text-primary">睡眠記録</h1>
+      <p class="text-sm text-base-content/70 mt-1">日々の睡眠を記録・管理するアプリ</p>
+    </header>
+
+    <!-- 入力フォーム -->
+    <div class="card bg-base-100 shadow-xl mb-8">
+      <div class="card-body">
+        <h2 class="card-title text-lg mb-2">新しい記録を追加</h2>
+        <form id="sleep-form" class="space-y-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">寝た日付</span>
+            </label>
+            <input type="date" id="sleep-date" class="input input-bordered w-full" required />
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">睡眠時間（時間）</span>
+            </label>
+            <input type="number" id="sleep-hours" step="0.5" min="0" max="24" placeholder="例: 7.5" class="input input-bordered w-full" required />
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">ひとこと感想</span>
+            </label>
+            <input type="text" id="sleep-memo" placeholder="例: ぐっすり眠れた" class="input input-bordered w-full" />
+          </div>
+          <div class="form-control mt-6">
+            <button type="submit" class="btn btn-primary w-full">追加する</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 一覧表示エリア -->
+    <div class="card bg-base-100 shadow-xl">
+      <div class="card-body">
+        <h2 class="card-title text-lg mb-4">記録一覧</h2>
+        <div id="sleep-list" class="space-y-3">
+          <!-- 記録がない場合の表示 -->
+          <p id="no-data" class="text-center text-base-content/50 py-4">まだ記録がありません</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 保存先のキー
+    const STORAGE_KEY = '睡眠記録';
+
+    // フォームと一覧の要素を取得
+    const form = document.getElementById('sleep-form');
+    const dateInput = document.getElementById('sleep-date');
+    const hoursInput = document.getElementById('sleep-hours');
+    const memoInput = document.getElementById('sleep-memo');
+    const sleepList = document.getElementById('sleep-list');
+    const noData = document.getElementById('no-data');
+
+    // 初期値として今日の日付を設定
+    dateInput.valueAsDate = new Date();
+
+    // データの読み込み
+    function loadRecords() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      return data ? JSON.parse(data) : [];
+    }
+
+    // データの保存
+    function saveRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    // 画面の一覧を更新
+    function renderRecords() {
+      const records = loadRecords();
+      
+      // 一覧の中身をクリア
+      sleepList.innerHTML = '';
+
+      if (records.length === 0) {
+        sleepList.appendChild(noData);
+        return;
+      }
+
+      // 新しいものが上になるように表示
+      records.forEach((record) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'p-4 bg-base-200 rounded-box flex flex-col gap-1';
+        itemEl.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-base">${escapeHTML(record.date)}</span>
+            <span class="badge badge-primary">${escapeHTML(String(record.hours))}時間</span>
+          </div>
+          ${record.memo ? `<p class="text-sm text-base-content/80 mt-1">${escapeHTML(record.memo)}</p>` : ''}
+        `;
+        sleepList.appendChild(itemEl);
+      });
+    }
+
+    // XSS対策の簡易エスケープ関数
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+      );
+    }
+
+    // フォーム送信時の処理（追加）
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const newRecord = {
+        date: dateInput.value,
+        hours: parseFloat(hoursInput.value),
+        memo: memoInput.value.trim()
+      };
+
+      const records = loadRecords();
+      // 新しいものを先頭に追加
+      records.unshift(newRecord);
+
+      saveRecords(records);
+      renderRecords();
+
+      // フォームをリセット（日付は今日に戻す）
+      form.reset();
+      dateInput.valueAsDate = new Date();
+    });
+
+    // アプリ起動時に一覧を表示
+    renderRecords();
+  </script>
+</body>
+</html>
